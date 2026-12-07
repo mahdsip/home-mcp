@@ -306,3 +306,22 @@ class HomeAssistantConfig:
             allowlist_file=env.get("HA_ALLOWLIST_FILE") or DEFAULT_HA_ALLOWLIST,
             timeout_s=float(env.get("HA_TIMEOUT_S") or 5.0),
         )
+
+
+@dataclass(frozen=True)
+class FhirConfig:
+    """Clinical records served by a FHIR R4 REST server (read-only)."""
+
+    url: str
+    token: str
+    timeout_s: float = 10.0
+
+    @classmethod
+    def from_env(cls, env: dict[str, str]) -> "FhirConfig | None":
+        url = (env.get("FHIR_URL") or "").strip().rstrip("/")
+        token = (env.get("FHIR_TOKEN") or "").strip()
+        if not url or not token:
+            return None
+        if not url.startswith(("http://", "https://")):
+            raise ValueError("FHIR_URL must start with http:// or https://")
+        return cls(url=url, token=token, timeout_s=float(env.get("FHIR_TIMEOUT_S") or 10.0))

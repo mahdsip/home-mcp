@@ -95,7 +95,7 @@ ALLOWED = {"HA_TOKEN", "PLEX_URL", "PLEX_TOKEN", "PLEX_USER_TOKENS", "PHOTOPRISM
            "NEXTCLOUD_CALENDARS", "NEXTCLOUD_DEFAULT_CALENDAR", "NEXTCLOUD_DEFAULT_TASKLIST",
            "NEXTCLOUD_ADDRESSBOOK", "NEXTCLOUD_TIMEZONE",
            "PHONETRACK_ROOT", "PHONETRACK_DAILY_FOLDER", "PHONETRACK_SPORT_FOLDER", "PHONETRACK_CHARGERS_FOLDER",
-           "NOMINATIM_EMAIL", "NOMINATIM_LANGUAGE"}
+           "NOMINATIM_EMAIL", "NOMINATIM_LANGUAGE", "FHIR_URL", "FHIR_TOKEN"}
 new = load_env_file(sys.argv[1])
 # Calendar names may contain spaces and accents; everything else is a token or URL.
 FREE_TEXT = {"NEXTCLOUD_CALENDARS", "NEXTCLOUD_DEFAULT_CALENDAR", "NEXTCLOUD_DEFAULT_TASKLIST"}
@@ -202,6 +202,10 @@ async def main():
             print("nextcloud:", "ERROR " + str(out) if r.is_error else
                   f"calendars={[x['name'] for x in out.get('calendars', [])]} "
                   f"task_lists={[x['name'] for x in out.get('task_lists', [])]}")
+        if "fhir_list_patients" in names:  # count only: no clinical data in the install log
+            r = await c.call_tool("fhir_list_patients", {})
+            out = payload(r)
+            print("fhir:", "ERROR " + str(out) if r.is_error else f"{out.get('count')} patients")
         if "loc_list_trips" in names:
             r = await c.call_tool("loc_list_trips", {})
             out = payload(r)

@@ -1,6 +1,6 @@
 # home-mcp
 
-Home MCP server for the [familIA](https://github.com/mahdsip/familIA) voice assistant. One process, six optional
+Home MCP server for the [familIA](https://github.com/mahdsip/familIA) voice assistant. One process, seven optional
 modules; each is enabled only when its settings are present.
 
 The Python package and the installed command are still named `familia-mcp` (`familia_mcp`): the deployed host
@@ -13,6 +13,7 @@ The Python package and the installed command are still named `familia-mcp` (`fam
 | Plex | `plex_search`, `plex_recently_added`, `plex_continue_watching`, `plex_watch_history`, `plex_now_playing` | read-only |
 | Photos (PhotoPrism) | `photos_search`, `photos_albums`, `photos_people`, `photos_on_this_day` | read-only |
 | Nextcloud | `nc_calendars`, `nc_agenda`, `nc_tasks`, `nc_add_task`, `nc_complete_task`, `nc_create_event`, `nc_find_contact`, `nc_add_contact` | read + create; events and contacts after a spoken "yes" |
+| FHIR (clinical records) | `fhir_list_patients`, `fhir_get_patient`, `fhir_observations`, `fhir_diagnostic_reports`, `fhir_conditions`, `fhir_medications`, `fhir_allergies`, `fhir_immunizations`, `fhir_documents`, `fhir_summary` | read-only |
 | Locations | `loc_was_i_at`, `loc_where_was_i`, `loc_list_trips`, `loc_trip_summary`, `loc_runs_near`, `loc_chargers_near` | read-only (Nextcloud files + Nominatim) |
 
 ## How it runs
@@ -22,7 +23,7 @@ restricted key whose forced command is the server
 (`restrict,command="/opt/familia-mcp/venv/bin/familia-mcp"`). Nothing listens on the LAN.
 
 ```
-voice (OVOS) -> familIA proxy -- SSH, forced command --> familia-mcp (this repo) -> Prometheus / HA / Plex / PhotoPrism
+voice (OVOS) -> familIA proxy -- SSH, forced command --> familia-mcp (this repo) -> Prometheus / HA / Plex / PhotoPrism / ...
 ```
 
 The tool calls themselves come from the familIA Lambda as "return of control": the model never reaches the home
@@ -50,6 +51,11 @@ services directly; the proxy runs the tool here and sends back the result.
 - **Locations**: the same app password, but the files client only sends `PROPFIND` and `GET`, only below
   `PHONETRACK_ROOT` (paths with `..` are refused), files over 25 MB are skipped. The index is mode 600 (umask 077
   covers SQLite's `-wal`/`-shm` files). Coordinates only leave the house towards Nominatim (see below).
+- **FHIR**: the client only issues `GET` requests, only for a fixed list of resource types, and a patient id must be
+  a plain identifier (letters, digits, `.`, `_`, `-`) before it goes into a URL path. A failed request is a tool error,
+  never an empty list, so an outage cannot read as "no allergies". Patients are addressed by opaque id, never by name.
+  **Privacy:** tool results travel through the familIA proxy to the Lambda and the model, so enabling this module
+  sends the clinical data a question needs to that cloud service. Leave `FHIR_URL` unset to keep the module off.
 - Tokens live only in `/etc/familia/mcp.env` on the MCP host (mode 600, owned by the service user).
 
 ## Install / upgrade (Raspberry Pi OS, Python 3.11+)
@@ -89,6 +95,7 @@ see `deploy/mcp.env.example`.
 | Plex | `PLEX_URL`, `PLEX_TOKEN` | `PLEX_USER_TOKENS=Kids=<token>;...`, `PLEX_TIMEOUT_S` |
 | Photos | `PHOTOPRISM_URL`, `PHOTOPRISM_TOKEN` | `PHOTOPRISM_TIMEOUT_S` |
 | Nextcloud | `NEXTCLOUD_URL`, `NEXTCLOUD_USER`, `NEXTCLOUD_APP_PASSWORD` | `NEXTCLOUD_CERT_FILE`, `NEXTCLOUD_CALENDARS`, `NEXTCLOUD_DEFAULT_CALENDAR`, `NEXTCLOUD_DEFAULT_TASKLIST`, `NEXTCLOUD_ADDRESSBOOK`, `NEXTCLOUD_TIMEZONE` |
+| FHIR | `FHIR_URL`, `FHIR_TOKEN` | `FHIR_TIMEOUT_S` |
 | Locations | `PHONETRACK_ROOT` + the Nextcloud settings | `PHONETRACK_DAILY_FOLDER`, `PHONETRACK_SPORT_FOLDER`, `PHONETRACK_CHARGERS_FOLDER`, `PHONETRACK_DB`, `PHONETRACK_SYNC_INTERVAL_S`, `PHONETRACK_SYNC_BUDGET_S`, `NOMINATIM_URL`, `NOMINATIM_EMAIL`, `NOMINATIM_LANGUAGE` |
 
 ### Location history
