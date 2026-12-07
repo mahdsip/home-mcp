@@ -13,9 +13,9 @@ from typing import Any
 import httpx
 from mcp.server.mcpserver import MCPServer
 
-from . import __version__, homeassistant, nextcloud, phonetrack, photos, plex, prometheus
-from .config import (HomeAssistantConfig, LocationsConfig, NextcloudConfig, PhotosConfig, PlexConfig,
-                     PrometheusConfig, resolve_env)
+from . import __version__, fhir, homeassistant, nextcloud, phonetrack, photos, plex, prometheus
+from .config import (FhirConfig, HomeAssistantConfig, LocationsConfig, NextcloudConfig, PhotosConfig,
+                     PlexConfig, PrometheusConfig, resolve_env)
 from .locphotos import PhotoEvidence
 
 logger = logging.getLogger("familia_mcp")
@@ -37,6 +37,7 @@ def build_server(
     nextcloud_now: Any = None,
     locations_transport: httpx.AsyncBaseTransport | None = None,
     nominatim_transport: httpx.AsyncBaseTransport | None = None,
+    fhir_transport: httpx.AsyncBaseTransport | None = None,
 ) -> MCPServer:
     """Create the server. `environ`, the transports and `photos_target` (an
     MCP server standing in for PhotoPrism's) are injectable for tests."""
@@ -104,6 +105,13 @@ def build_server(
             enabled.append("locations")
     elif env.get("PHONETRACK_ROOT"):
         logger.warning("Locations disabled: PHONETRACK_ROOT needs the NEXTCLOUD_* settings too")
+
+    fhir_cfg = FhirConfig.from_env(env)
+    if fhir_cfg:
+        fhir.register(server, fhir.Fhir(fhir.FhirClient(fhir_cfg, transport=fhir_transport)))
+        enabled.append("fhir")
+    elif env.get("FHIR_URL") or env.get("FHIR_TOKEN"):
+        logger.warning("FHIR disabled: set both FHIR_URL and FHIR_TOKEN")
 
     if enabled:
         logger.info("familia-mcp modules enabled: %s", ", ".join(enabled))
