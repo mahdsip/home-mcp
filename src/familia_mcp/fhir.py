@@ -143,7 +143,8 @@ def _date(r: dict[str, Any], *keys: str) -> str | None:
 
 def patient_name(resource: dict[str, Any]) -> str | None:
     for name in resource.get("name") or []:
-        full = f"{' '.join(name.get('given') or [])} {name.get('family') or ''}".strip()
+        # `text` is the whole name as written; fall back to given + family parts.
+        full = (name.get("text") or "").strip() or f"{' '.join(name.get('given') or [])} {name.get('family') or ''}".strip()
         if full:
             return full
     return None

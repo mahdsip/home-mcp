@@ -93,6 +93,13 @@ def test_list_and_get_patient(svc):
         run(svc.get_patient("p-missing"))
 
 
+def test_patient_name_from_text_or_parts():
+    assert fh.patient_name({"name": [{"text": "Ana Prueba García"}]}) == "Ana Prueba García"
+    assert fh.patient_name({"name": [{"text": " ", "given": ["Ana"], "family": "Prueba"}]}) == "Ana Prueba"
+    assert fh.patient_name({"name": [{}, {"text": "Luis"}]}) == "Luis"
+    assert fh.patient_name({"id": "p-1"}) is None
+
+
 def test_observations_filtered_sorted_and_limited(svc):
     out = run(svc.observations(PID, 50))
     assert [i["value"] for i in out["items"]] == [130, 95]  # newest first, other patient's excluded
