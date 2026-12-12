@@ -2,6 +2,7 @@
 names and result shapes as PhotoPrism's /api/v1/mcp)."""
 
 import asyncio
+import sys
 from datetime import date
 
 import pytest
@@ -200,3 +201,23 @@ def test_registered_through_mcp(tmp_path, calls):
             return structured(await client.call_tool("photos_search", {"person": "Carmen", "year": 2020}))
 
     assert asyncio.run(go())["count"] == 10
+
+
+def test_day_route_in_time_order_by_place(photos, monkeypatch):
+    lib = [media(900, year=2026, month=11, day=29, place="Retiro, Madrid, Spain"),
+           media(901, year=2026, month=11, day=29, place="Retiro, Madrid, Spain"),
+           media(902, year=2026, month=11, day=29, place="Sol, Madrid, Spain", kind="video"),
+           media(903, year=2026, month=11, day=29, place="Retiro, Madrid, Spain"),
+           media(904, year=2026, month=11, day=30)]
+    for m, hhmm in zip(lib, ("10:05", "10:40", "13:10", "18:00", "09:00")):
+        m["taken_at_local"] = m["taken_at_local"][:11] + hhmm + ":00"
+    monkeypatch.setattr(sys.modules[__name__], "LIBRARY", LIBRARY + lib)
+    out = run(photos.day_route("2026-11-29"))
+    assert (out["count"], out["photos"], out["videos"]) == (4, 3, 1)
+    assert out["route"] == [{"from": "10:05", "to": "10:40", "place": "Retiro, Madrid", "count": 2},
+                            {"from": "13:10", "to": "13:10", "place": "Sol, Madrid", "count": 1},
+                            {"from": "18:00", "to": "18:00", "place": "Retiro, Madrid", "count": 1}]
+    short = run(photos.day_route("2026-11-29", max_stretches=2))
+    assert len(short["route"]) == 2 and short["route_truncated"] == 1
+    with pytest.raises(ToolError):
+        run(photos.day_route("ayer"))

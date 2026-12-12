@@ -5,7 +5,7 @@
     whatsapp    who the user chatted with                    (conversations module)
     calendar    appointments                                  (Nextcloud CalDAV)
     places      where the user was                            (locations module)
-    photos      photos taken                                  (PhotoPrism)
+    photos      photos taken, in time order with where     (PhotoPrism)
     plex        what was watched                              (Plex history)
     health      clinical records dated that day (FHIR), for every family member,
                 plus files saved that day in the Nextcloud health folder, per person
@@ -214,12 +214,11 @@ class DayOverview:
         return out or None
 
     async def _photos(self, day: str) -> dict[str, Any] | None:
-        nxt = (date.fromisoformat(day) + timedelta(days=1)).isoformat()
-        data = await self.s.photos.search(None, None, None, None, day, nxt, "any")
+        data = await self.s.photos.day_route(day, MAX_ITEMS)
         if not data.get("count"):
             return None
-        return _drop_empty({k: data.get(k) for k in ("count", "photos", "videos", "top_places", "examples",
-                                                    "count_is_lower_bound")})
+        return _drop_empty({k: data.get(k) for k in ("count", "photos", "videos", "route", "route_truncated")}
+                           | ({"count_is_lower_bound": True} if data.get("count_is_lower_bound") else {}))
 
     async def _plex(self, day: str) -> dict[str, Any] | None:
         data = await self.s.plex.history_on(day)
@@ -342,8 +341,9 @@ def render_markdown(o: dict[str, Any]) -> str:
     section("WhatsApp", [f"- {c.get('chat')}: {c.get('messages')} mensajes ({c.get('from', '')}–{c.get('to', '')})"
                          for c in (o.get("whatsapp") or {}).get("items", [])])
     ph = o.get("photos") or {}
-    section("Fotos", [f"- {ph.get('count')} fotos/vídeos"] + [f"- {p.get('place')}: {p.get('count')}" for p in ph.get("top_places", [])]
-            if ph else [])
+    section("Fotos", [f"- {ph.get('count')} fotos/vídeos"]
+            + [f"- {r['from']}" + (f"–{r['to']}" if r["to"] != r["from"] else "") + f" {r.get('place') or 'sin lugar'}: {r['count']}"
+               for r in ph.get("route", [])] if ph else [])
     section("Plex", [f"- {v.get('at', '')} {v.get('title', '')} ({v.get('account', '')})"
                      for v in (o.get("plex") or {}).get("views", [])])
     h = o.get("health") or {}

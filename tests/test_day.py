@@ -42,9 +42,11 @@ class FakeLocations:
 
 
 class FakePhotos:
-    async def search(self, text, person, album, year, after, before, kind):
-        assert (after, before) == (DAY, "2026-11-30")
-        return {"criteria": {}, "count": 12, "photos": 11, "videos": 1, "top_places": [{"place": "Madrid", "count": 12}]}
+    async def day_route(self, d, max_stretches):
+        assert d == DAY
+        return {"count": 12, "photos": 11, "videos": 1, "count_is_lower_bound": False,
+                "route": [{"from": "10:05", "to": "10:40", "place": "Retiro, Madrid", "count": 9},
+                          {"from": "13:10", "to": "13:10", "place": "Sol, Madrid", "count": 3}]}
 
 
 class FakePlex:
@@ -134,6 +136,8 @@ def test_every_source_together(files):
     assert "lines" not in o["whatsapp"]["items"][0]
     assert o["calendar"]["items"] == [{"title": "Dentista", "start": "2026-11-29 17:00", "end": "2026-11-29 18:00"}]
     assert o["places"]["localities"][0]["place"] == "Madrid" and o["photos"]["count"] == 12
+    assert o["photos"]["route"][0] == {"from": "10:05", "to": "10:40", "place": "Retiro, Madrid", "count": 9}
+    assert "count_is_lower_bound" not in o["photos"]
     assert o["plex"]["views"][0]["title"] == "Película"
     records = o["health"]["records"]["items"]
     assert {r["what"] for r in records} == {"glucosa", "Gripe"} and all(r["person"] == "Ana Prueba" for r in records)
@@ -164,6 +168,7 @@ def test_snapshots_written_once(tmp_path, files):
     assert sorted(written) == ["2026-11-28.json", "2026-11-28.md", "2026-11-29.json", "2026-11-29.md"]
     md = (tmp_path / "days/2026/2026-11-29.md").read_text(encoding="utf-8")
     assert md.startswith("# Domingo 2026-11-29") and "Dentista" in md and "Ana Prueba: vacuna — Gripe" in md
+    assert "- 10:05–10:40 Retiro, Madrid: 9" in md and "- 13:10 Sol, Madrid: 3" in md
     assert (tmp_path / "days").stat().st_mode & 0o777 == 0o700
     assert dy.write_snapshots(ov, str(tmp_path / "days"), days=2, today=date(2026, 11, 30)) == []
 

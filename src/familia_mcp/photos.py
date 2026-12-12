@@ -24,7 +24,7 @@ import logging
 from collections import Counter
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from contextvars import ContextVar
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Annotated, Any, AsyncIterator, Awaitable, Callable, Literal
 
 from mcp import Client
@@ -311,6 +311,30 @@ class Photos:
             raise ToolError("Give at least one criterion: text, person, album, year or dates.")
         items, more = await self._scan(args)
         return {"criteria": criteria, **self._summary(items, more)}
+
+    @_one_session
+    async def day_route(self, day: str, max_stretches: int = 15) -> dict[str, Any]:
+        """Photos of one day in time order, as stretches of consecutive photos taken at
+        the same place: [{from, to, place, count}]. Used by day_overview."""
+        start = _check_date(day, "day")
+        end = (date.fromisoformat(start) + timedelta(days=1)).isoformat()
+        items, more = await self._scan({"order": "newest", "taken_after": start, "taken_before": end})
+        dated = sorted(((t, i) for i in items if (t := _taken(i)) is not None), key=lambda ti: ti[0])
+        kinds = Counter("video" if i.get("type") == "video" else "photo" for i in items)
+        stretches: list[dict[str, Any]] = []
+        for t, i in dated:
+            place = _short_place(p) if (p := _place(i)) else None
+            last = stretches[-1] if stretches else None
+            if last and last["place"] == place:
+                last["to"], last["count"] = t.strftime("%H:%M"), last["count"] + 1
+            else:
+                stretches.append({"from": t.strftime("%H:%M"), "to": t.strftime("%H:%M"), "place": place, "count": 1})
+        out: dict[str, Any] = {"count": len(items), "photos": kinds.get("photo", 0), "videos": kinds.get("video", 0),
+                               "count_is_lower_bound": more,
+                               "route": [{k: v for k, v in s.items() if v is not None} for s in stretches[:max_stretches]]}
+        if len(stretches) > max_stretches:
+            out["route_truncated"] = len(stretches) - max_stretches
+        return out
 
     @_one_session
     async def albums(self, query: str | None) -> dict[str, Any]:
