@@ -176,3 +176,16 @@ def test_snapshots_written_once(tmp_path, files):
 def test_config_from_env():
     cfg = dy.DayConfig.from_env({"DAY_FILES_EXCLUDE": "A, B/c", "DAY_FILES_EXCLUDE_EXT": ".PDF"})
     assert cfg.exclude == ("A", "B/c") and cfg.exclude_ext == ("pdf",) and cfg.health_folder == "Documents/salud"
+
+
+def test_snapshots_use_one_event_loop(tmp_path):
+    loops = set()
+
+    class LoopPlex:
+        async def history_on(self, d):
+            loops.add(id(asyncio.get_running_loop()))
+            return {"total_views": 0}
+
+    ov = dy.DayOverview(dy.Sources(plex=LoopPlex()))
+    dy.write_snapshots(ov, str(tmp_path / "days"), days=3, today=date(2026, 11, 30))
+    assert len(loops) == 1

@@ -361,9 +361,14 @@ def write_snapshots(day_overview: DayOverview, snapshot_dir: str, days: int = 7,
     os.chmod(root, 0o700)
     written = []
     base = today or date.today()
-    for n in range(1, days + 1):
-        d = (base - timedelta(days=n)).isoformat()
-        o = asyncio.run(day_overview.overview(d))
+    dates = [(base - timedelta(days=n)).isoformat() for n in range(1, days + 1)]
+
+    async def collect():
+        # One event loop for every day: the modules' HTTP clients keep connections
+        # bound to the loop that opened them, so a second asyncio.run would fail.
+        return [await day_overview.overview(d) for d in dates]
+
+    for d, o in zip(dates, asyncio.run(collect())):
         folder = root / d[:4]
         folder.mkdir(exist_ok=True, mode=0o700)
         for ext, data in (("json", json.dumps(o, ensure_ascii=False, indent=1) + "\n"), ("md", render_markdown(o))):
