@@ -424,7 +424,7 @@ def test_registered_through_mcp(tmp_path, fake):
     async def go():
         async with Client(server) as client:
             tools = {t.name: t for t in (await client.list_tools()).tools}
-            assert set(tools) == {"nc_calendars", "nc_agenda", "nc_tasks", "nc_add_task", "nc_complete_task",
+            assert set(tools) - {"day_overview"} == {"nc_calendars", "nc_agenda", "nc_tasks", "nc_add_task", "nc_complete_task",
                                   "nc_create_event", "nc_find_contact", "nc_add_contact", "nc_confirm_action"}
             assert (tools["nc_confirm_action"].meta or {}).get("familia/internal") is True
             res = structured(await client.call_tool("nc_create_event", {"title": "Cena", "start": "2026-11-07T21:00"}))

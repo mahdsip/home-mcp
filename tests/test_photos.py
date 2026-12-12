@@ -195,7 +195,7 @@ def test_registered_through_mcp(tmp_path, calls):
     async def go():
         async with Client(server) as client:
             tools = {t.name: t for t in (await client.list_tools()).tools}
-            assert set(tools) == {"photos_search", "photos_albums", "photos_people", "photos_on_this_day"}
+            assert set(tools) - {"day_overview"} == {"photos_search", "photos_albums", "photos_people", "photos_on_this_day"}
             assert all(t.annotations.read_only_hint for t in tools.values())
             return structured(await client.call_tool("photos_search", {"person": "Carmen", "year": 2020}))
 

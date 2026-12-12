@@ -194,7 +194,7 @@ def test_tools_registered_through_mcp(tmp_path, fake):
     async def go():
         async with Client(server) as client:
             tools = {t.name: t for t in (await client.list_tools()).tools}
-            assert set(tools) == {
+            assert set(tools) - {"day_overview"} == {
                 "fhir_list_patients", "fhir_get_patient", "fhir_observations", "fhir_diagnostic_reports",
                 "fhir_conditions", "fhir_medications", "fhir_allergies", "fhir_immunizations",
                 "fhir_documents", "fhir_summary"}

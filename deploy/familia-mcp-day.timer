@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly familia-mcp daily summaries (after the Omi copy on the backup host)
+
+[Timer]
+OnCalendar=*-*-* 05:30:00
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

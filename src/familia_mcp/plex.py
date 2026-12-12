@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import logging
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, time as dtime, timedelta, timezone
 from typing import Annotated, Any, Literal
 
 import httpx
@@ -283,6 +283,29 @@ class Plex:
             "views_by_account": by_account,
             "recent": rows[:MAX_HISTORY],
         }
+
+    async def history_on(self, day: str) -> dict[str, Any]:
+        """Views on one local day (any account), oldest first; used by day_overview."""
+        start = datetime.combine(date.fromisoformat(day), dtime.min).astimezone()
+        end = start + timedelta(days=1)
+        params: dict[str, Any] = {"sort": "viewedAt:asc", "viewedAt>": int(start.timestamp()),
+                                  "viewedAt<": int(end.timestamp()),
+                                  "X-Plex-Container-Start": 0, "X-Plex-Container-Size": 200}
+        data = await self.client.get("/status/sessions/history/all", params)
+        accounts = await self._accounts()
+        rows = []
+        for h in data.get("Metadata") or []:
+            try:
+                viewed = int(h.get("viewedAt"))
+            except (TypeError, ValueError):
+                continue
+            if not start.timestamp() <= viewed < end.timestamp():
+                continue
+            out = _title(h)
+            out["account"] = accounts.get(h.get("accountID"), f"account {h.get('accountID')}")
+            out["at"] = _local(viewed)
+            rows.append({k: v for k, v in out.items() if v is not None})
+        return {"total_views": len(rows), "views": rows[:MAX_HISTORY]}
 
     async def _devices(self) -> dict[Any, str]:
         try:

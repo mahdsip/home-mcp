@@ -1,0 +1,19 @@
+# home-mcp: nightly diary of the house (day_overview of the last days, see day.py).
+[Unit]
+Description=familia-mcp: daily summaries of the last days
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=familia-mcp
+Group=familia-mcp
+ExecStart=/opt/familia-mcp/venv/bin/familia-mcp --day-snapshot --days 7
+UMask=0077
+Nice=10
+TimeoutStartSec=30min
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=yes
+ReadWritePaths=/var/lib/familia-mcp

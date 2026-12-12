@@ -187,7 +187,7 @@ def test_tools_registered_through_mcp(tmp_path, fake_plex):
     async def go():
         async with Client(server) as client:
             tools = {t.name: t for t in (await client.list_tools()).tools}
-            assert set(tools) == {"plex_search", "plex_recently_added", "plex_continue_watching",
+            assert set(tools) - {"day_overview"} == {"plex_search", "plex_recently_added", "plex_continue_watching",
                                   "plex_watch_history", "plex_now_playing"}
             assert all(t.annotations.read_only_hint for t in tools.values())
             assert "Kids" in tools["plex_continue_watching"].description

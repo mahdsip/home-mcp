@@ -44,6 +44,12 @@ else
   adduser --system --group --home "$SVC_HOME" --shell /bin/sh "$SVC_USER"
 fi
 
+echo "== 1b. nightly daily summaries (familia-mcp --day-snapshot)"
+install -d -o "$SVC_USER" -g "$SVC_USER" -m 700 "$SVC_HOME/days"
+install -m 644 "$SRC/familia-mcp-day.service" "$SRC/familia-mcp-day.timer" /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable -q familia-mcp-day.timer && systemctl start familia-mcp-day.timer
+echo "timer: $(systemctl list-timers familia-mcp-day.timer --no-legend | awk '{print $1, $2, $3}')"
 echo "== 2. venv + packages"
 [ -x "$APP/venv/bin/python" ] || python3 -m venv "$APP/venv"
 # PyPI only: Raspberry Pi OS adds piwheels in /etc/pip.conf, whose wheels

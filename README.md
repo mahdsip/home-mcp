@@ -65,7 +65,8 @@ On a dev machine:
 ```bash
 uv run pytest -q
 uv build --wheel
-scp dist/familia_mcp-*.whl requirements.lock.txt deploy/install.sh deploy/mcp.env.example <mcp-host>:/tmp/familia-mcp/
+scp dist/familia_mcp-*.whl requirements.lock.txt deploy/install.sh deploy/mcp.env.example \
+    deploy/familia-mcp-day.service deploy/familia-mcp-day.timer <mcp-host>:/tmp/familia-mcp/
 # optional: your allowlist and a secrets.env (KEY=VALUE, merged into mcp.env and then deleted)
 ```
 
@@ -82,6 +83,18 @@ check that calls one read tool per enabled module. Then authorize the proxy's ke
 
 Helpers: `deploy/ha_token.sh` (store the HA token without echoing it), `deploy/ha_notify_services.sh` (list HA
 notify services).
+
+## Day overview (`day_overview`)
+One call gathers everything dated on a day, each source on its own (a failing source is listed in
+`unavailable`, the others still answer): Omi summary and recordings, WhatsApp chats (`CONVERSATIONS_ROOT`),
+calendar (Nextcloud), places (locations), photos (PhotoPrism), Plex views, health records dated that day for
+every patient (FHIR) and files saved that day in Nextcloud (WebDAV `SEARCH` on upload time, read-only),
+the ones under `DAY_HEALTH_FOLDER` grouped per person. `DAY_FILES_EXCLUDE` (folders) and
+`DAY_FILES_EXCLUDE_EXT` (extensions) keep backups, notes and camera uploads out.
+
+`install.sh` also installs `familia-mcp-day.timer` (05:30): `familia-mcp --day-snapshot --days 7` writes
+the overview of the last 7 days to `DAY_SNAPSHOT_DIR` (`/var/lib/familia-mcp/days/YYYY/YYYY-MM-DD.{json,md}`,
+600), so late sources (the weekly WhatsApp export) fill in on the following nights.
 
 ## Configuration
 
