@@ -8,13 +8,14 @@ from __future__ import annotations
 
 import logging
 import sqlite3
+from pathlib import Path
 from typing import Any
 
 import httpx
 from mcp.server.mcpserver import MCPServer
 
-from . import __version__, fhir, homeassistant, nextcloud, phonetrack, photos, plex, prometheus
-from .config import (FhirConfig, HomeAssistantConfig, LocationsConfig, NextcloudConfig, PhotosConfig,
+from . import __version__, conversations, fhir, homeassistant, nextcloud, phonetrack, photos, plex, prometheus
+from .config import (ConversationsConfig, FhirConfig, HomeAssistantConfig, LocationsConfig, NextcloudConfig, PhotosConfig,
                      PlexConfig, PrometheusConfig, resolve_env)
 from .locphotos import PhotoEvidence
 
@@ -112,6 +113,15 @@ def build_server(
         enabled.append("fhir")
     elif env.get("FHIR_URL") or env.get("FHIR_TOKEN"):
         logger.warning("FHIR disabled: set both FHIR_URL and FHIR_TOKEN")
+
+    conv_cfg = ConversationsConfig.from_env(env)
+    if conv_cfg:
+        conv = conversations.Conversations(Path(conv_cfg.root))
+        conversations.register_omi(server, conv)
+        conversations.register_conv(server, conv)
+        enabled += ["omi", "conversations"]
+        if not conv.root.is_dir():
+            logger.warning("Conversations: %s is not reachable yet (tools will say so)", conv.root)
 
     if enabled:
         logger.info("familia-mcp modules enabled: %s", ", ".join(enabled))

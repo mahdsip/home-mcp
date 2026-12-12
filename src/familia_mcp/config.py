@@ -325,3 +325,14 @@ class FhirConfig:
         if not url.startswith(("http://", "https://")):
             raise ValueError("FHIR_URL must start with http:// or https://")
         return cls(url=url, token=token, timeout_s=float(env.get("FHIR_TIMEOUT_S") or 10.0))
+
+
+@dataclass(frozen=True)
+class ConversationsConfig:
+    """Read-only archive of Omi summaries/recordings and WhatsApp days (see conversations.py)."""
+    root: str
+
+    @classmethod
+    def from_env(cls, env: dict[str, str]) -> "ConversationsConfig | None":
+        root = (env.get("CONVERSATIONS_ROOT") or "").strip()
+        return cls(root=root) if root else None
