@@ -59,6 +59,12 @@ def root(tmp_path):
     (tmp_path / "omi/conversaciones/2026/11/2026-11-29_abc123.md").write_text(OMI_CONV, encoding="utf-8")
     (tmp_path / "whatsapp/dias/2026").mkdir(parents=True)
     (tmp_path / "whatsapp/dias/2026/2026-11-29.json").write_text(json.dumps(WA_DAY), encoding="utf-8")
+    (tmp_path / "actividad/2026").mkdir(parents=True)
+    (tmp_path / "actividad/2026/2026-11-29.json").write_text(json.dumps({"date": "2026-11-29", "steps": 8123}), encoding="utf-8")
+    (tmp_path / "comidas/2026").mkdir(parents=True)
+    (tmp_path / "comidas/2026/2026-11-29.json").write_text(json.dumps(
+        {"date": "2026-11-29", "meals": [{"time": "21:05", "meal": "cena", "items": ["pescado"]}]}), encoding="utf-8")
+    (tmp_path / "comidas/2026/2026-11-30.json").write_text("{not json", encoding="utf-8")
     return tmp_path
 
 
@@ -131,3 +137,23 @@ def test_tools_registered_only_when_configured(root):
             return structured(await client.call_tool("conv_get", {"date": "2026-11-29", "who": "familia"}))
 
     assert asyncio.run(call())["chat"] == "Familia"
+
+def test_activity_and_food(root):
+    c = cv.Conversations(root)
+    assert c.activity("2026-11-29") == {"date": "2026-11-29", "steps": 8123, "available": True}
+    gap = c.activity("2026-11-28")
+    assert gap["available"] is False and "do not assume zero" in gap["message"]
+    food = c.food("2026-11-29")
+    assert food["available"] and food["meals"][0]["items"] == ["pescado"] and "incomplete" in food["note"]
+    assert c.food("2026-11-30")["available"] is False  # unreadable file is treated as missing
+    assert c.food("2026-11-28")["available"] is False
+    with pytest.raises(ToolError, match="YYYY-MM-DD"):
+        c.activity("ayer")
+def test_activity_food_tools_registered(root):
+    env = {"FAMILIA_MCP_ENV_FILE": "/dev/null", "CONVERSATIONS_ROOT": str(root)}
+    async def call():
+        async with Client(build_server(env)) as client:
+            names = {t.name for t in (await client.list_tools()).tools}
+            return names, structured(await client.call_tool("activity_day", {"date": "2026-11-29"}))
+    names, res = asyncio.run(call())
+    assert {"activity_day", "food_day"} <= names and res["steps"] == 8123

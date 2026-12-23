@@ -143,7 +143,9 @@ def build(
         conv = src.conversations = conversations.Conversations(Path(conv_cfg.root))
         conversations.register_omi(server, conv)
         conversations.register_conv(server, conv)
-        enabled += ["omi", "conversations"]
+        conversations.register_activity(server, conv)
+        conversations.register_food(server, conv)
+        enabled += ["omi", "conversations", "activity", "food"]
         if not conv.root.is_dir():
             logger.warning("Conversations: %s is not reachable yet (tools will say so)", conv.root)
 

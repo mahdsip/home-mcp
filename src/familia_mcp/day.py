@@ -3,6 +3,8 @@
 `day_overview(date)` gathers, concurrently and each with its own error:
     omi         Omi's daily summary and recordings          (conversations module)
     whatsapp    who the user chatted with                    (conversations module)
+    activity    steps, heart rate, workouts, sleep           (Open Wearables export)
+    food        meals the user mentioned in Omi recordings   (conversations module)
     calendar    appointments                                  (Nextcloud CalDAV)
     places      where the user was                            (locations module)
     photos      photos taken, in time order with where     (PhotoPrism)
@@ -197,6 +199,16 @@ class DayOverview:
         out["note"] = "WhatsApp is refreshed weekly, so the last days may be missing."
         return out
 
+    async def _activity(self, day: str) -> dict[str, Any] | None:
+        conv = self.s.conversations
+        data = conv._activity_day(conv._check(day))
+        return {k: v for k, v in data.items() if k != "date"} if data else None
+    async def _food(self, day: str) -> dict[str, Any] | None:
+        conv = self.s.conversations
+        data = conv._food_day(conv._check(day))
+        if not data or not data.get("meals"):
+            return None
+        return {"meals": data["meals"][:MAX_ITEMS], "note": "Only what the user said in Omi; may be incomplete."}
     async def _calendar(self, day: str) -> dict[str, Any] | None:
         data = await self.s.nextcloud.agenda(day, 1, None)
         events = [_drop_empty({k: e.get(k) for k in ("title", "start", "end", "all_day", "location")})
@@ -278,6 +290,7 @@ class DayOverview:
         jobs: dict[str, Any] = {}
         if self.s.conversations:
             jobs["omi"], jobs["whatsapp"] = self._omi(day), self._whatsapp(day)
+            jobs["activity"], jobs["food"] = self._activity(day), self._food(day)
         if self.s.nextcloud:
             jobs["calendar"] = self._calendar(day)
         if self.s.locations:
@@ -340,6 +353,23 @@ def render_markdown(o: dict[str, Any]) -> str:
     section("Lugares", [f"- {p.get('time', '')} {p.get('place', '')}".strip() for p in places.get("localities", [])])
     section("WhatsApp", [f"- {c.get('chat')}: {c.get('messages')} mensajes ({c.get('from', '')}–{c.get('to', '')})"
                          for c in (o.get("whatsapp") or {}).get("items", [])])
+    a = o.get("activity") or {}
+    if a:
+        hr = a.get("heart_rate") or {}
+        rows = [f"- Pasos: {a['steps']}"] if a.get("steps") is not None else []
+        for key, label, unit in (("distance_km", "Distancia", "km"), ("active_energy_kcal", "Energía activa", "kcal"),
+                                 ("exercise_minutes", "Ejercicio", "min"), ("flights", "Pisos", "")):
+            if a.get(key) is not None:
+                rows.append(f"- {label}: {a[key]} {unit}".rstrip())
+        if hr:
+            rows.append(f"- Frecuencia cardíaca: {hr.get('min', '?')}–{hr.get('max', '?')} (media {hr.get('avg', '?')}, reposo {hr.get('resting', '?')})")
+        rows += [f"- Entreno: {w.get('type', '')} {w.get('minutes', '')} min" for w in a.get("workouts", [])]
+        sl = a.get("sleep") or {}
+        if sl:
+            rows.append("- Sueño: " + ", ".join(f"{k} {v}" for k, v in sl.items()))
+        section("Actividad física", rows)
+    section("Comidas (según lo dicho en Omi)", [f"- {m.get('time', '')} {m.get('meal', '')}: {', '.join(m.get('items', []))}".replace("  ", " ")
+                                                for m in (o.get("food") or {}).get("meals", [])])
     ph = o.get("photos") or {}
     section("Fotos", [f"- {ph.get('count')} fotos/vídeos"]
             + [f"- {r['from']}" + (f"–{r['to']}" if r["to"] != r["from"] else "") + f" {r.get('place') or 'sin lugar'}: {r['count']}"
@@ -395,7 +425,7 @@ def register(server: MCPServer, overview: DayOverview) -> None:
     @server.tool(
         name="day_overview",
         description="Summary of one day from every dated source at once: Omi daily summary and recordings, WhatsApp "
-                    "chats, calendar, places visited, photos, what was watched on Plex, health records and new files in "
+                    "chats, physical activity (steps, heart rate, workouts, sleep), meals mentioned in Omi, calendar, places visited, photos, what was watched on Plex, health records and new files in "
                     "the family health folders (every family member), and other files saved in Nextcloud. Use for "
                     "'resúmeme el día X', '¿qué pasó el sábado?'.",
         annotations=_READ_ONLY,

@@ -28,6 +28,11 @@ class FakeConv:
                 {"chat": "José", "group": False, "messages": 8, "first": "10:00", "last": "10:30", "lines": ["…"]}]
 
 
+    def _activity_day(self, d):
+        return {"date": d, "steps": 6844, "distance_km": 4.93, "heart_rate": {"min": 56, "max": 93, "avg": 66, "resting": 57},
+                "workouts": [{"type": "running", "minutes": 30}]}
+    def _food_day(self, d):
+        return {"date": d, "meals": [{"time": "14:10", "meal": "comida", "items": ["lentejas", "fruta"]}]}
 class FakeNextcloud:
     async def agenda(self, start, days, calendar):
         assert (start, days) == (DAY, 1)
@@ -143,6 +148,8 @@ def test_every_source_together(files):
     assert {r["what"] for r in records} == {"glucosa", "Gripe"} and all(r["person"] == "Ana Prueba" for r in records)
     assert o["health"]["new_files"]["items"] == [{"person": "ana", "file": "informe analitica.pdf", "time": "09:00"}]
     assert o["files"]["items"] == [{"path": "Documents/Documentación/seguro.pdf", "time": "10:00", "size_kb": 1}]
+    assert o["activity"]["steps"] == 6844 and "date" not in o["activity"]
+    assert o["food"]["meals"][0]["items"] == ["lentejas", "fruta"] and "Omi" in o["food"]["note"]
     assert "unavailable" not in o
     assert files.seen["method"] == "SEARCH" and "upload_time" in files.seen["body"]
     assert "2026-11-29T00:00:00+01:00" in files.seen["body"]
@@ -169,6 +176,8 @@ def test_snapshots_written_once(tmp_path, files):
     md = (tmp_path / "days/2026/2026-11-29.md").read_text(encoding="utf-8")
     assert md.startswith("# Domingo 2026-11-29") and "Dentista" in md and "Ana Prueba: vacuna — Gripe" in md
     assert "- 10:05–10:40 Retiro, Madrid: 9" in md and "- 13:10 Sol, Madrid: 3" in md
+    assert "- Pasos: 6844" in md and "Frecuencia cardíaca: 56–93 (media 66, reposo 57)" in md
+    assert "- Entreno: running 30 min" in md and "- 14:10 comida: lentejas, fruta" in md
     assert (tmp_path / "days").stat().st_mode & 0o777 == 0o700
     assert dy.write_snapshots(ov, str(tmp_path / "days"), days=2, today=date(2026, 11, 30)) == []
 

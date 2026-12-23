@@ -5,12 +5,16 @@ the household's backup disk, laid out as
     omi/resumenes/YYYY/YYYY-MM-DD.md          Omi daily summary (Markdown)
     omi/conversaciones/YYYY/MM/YYYY-MM-DD_<id>.md   one Omi conversation
     whatsapp/dias/YYYY/YYYY-MM-DD.json        WhatsApp messages of that day, per chat
+    actividad/YYYY/YYYY-MM-DD.json            physical activity of that day (Open Wearables)
+    comidas/YYYY/YYYY-MM-DD.json              meals the user mentioned in Omi recordings that day
 The folder is written elsewhere (familIA's Omi download and WhatsApp export);
 this module only reads it, so nothing here can change the archive.
 
-Two tool modules:
-    omi_*   what the user did on a day (the daily summary)
-    conv_*  who the user talked to on a day and what was said
+Four tool modules:
+    omi_*       what the user did on a day (the daily summary)
+    conv_*      who the user talked to on a day and what was said
+    activity_*  steps, workouts, heart rate and sleep of a day
+    food_*      what the user said he ate on a day
 Dates are the household's local day. Omi does not know speakers' names, so
 Omi conversations are described by title and summary; WhatsApp chats carry the
 contact or group name. Results are cut to stay small enough for the model.
@@ -110,6 +114,19 @@ class Conversations:
             return []
         return [c for c in data.get("chats", []) if isinstance(c, dict)]
 
+    def _json_day(self, folder: str, d: date) -> dict[str, Any] | None:
+        path = self.root / folder / f"{d:%Y}" / f"{d.isoformat()}.json"
+        if not path.is_file():
+            return None
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            return None
+        return data if isinstance(data, dict) else None
+    def _activity_day(self, d: date) -> dict[str, Any] | None:
+        return self._json_day("actividad", d)
+    def _food_day(self, d: date) -> dict[str, Any] | None:
+        return self._json_day("comidas", d)
     def _day_listing(self, d: date) -> dict[str, Any]:
         omi = self._omi_recordings(d)
         chats = sorted(self._whatsapp_day(d), key=lambda c: -int(c.get("messages", 0)))
@@ -135,6 +152,21 @@ class Conversations:
                        message="Omi has no daily summary for this day; these are that day's conversations.")
         return listing
 
+    def activity(self, day: str) -> dict[str, Any]:
+        data = self._activity_day(self._check(day))
+        if not data:
+            return {"date": day, "available": False,
+                    "message": "No activity data for this day. The iPhone only syncs when the Open Wearables app is "
+                               "opened, so recent days may be missing; do not assume zero steps."}
+        return {**data, "available": True}
+    def food(self, day: str) -> dict[str, Any]:
+        data = self._food_day(self._check(day))
+        if not data:
+            return {"date": day, "available": False,
+                    "message": "No meals found in that day's Omi recordings. Omi only captures what was said aloud, "
+                               "so this does not mean the user did not eat."}
+        return {**data, "available": True,
+                "note": "Only what the user said in Omi recordings, extracted automatically; may be incomplete or imprecise."}
     def on_day(self, day: str) -> dict[str, Any]:
         d = self._check(day)
         out = {"date": day}
@@ -213,3 +245,23 @@ def register_conv(server: MCPServer, conv: Conversations) -> None:
     )
     async def conv_get(date: DayArg, who: WhoArg) -> dict[str, Any]:
         return conv.get(date, who)
+
+def register_activity(server: MCPServer, conv: Conversations) -> None:
+    @server.tool(
+        name="activity_day",
+        description="Physical activity the user recorded on a past day (Open Wearables: iPhone and Apple Watch): steps, "
+                    "active energy, distance, flights, exercise and stand minutes, heart rate (min/avg/max/resting), "
+                    "workouts and the night's sleep. Use for 'cuántos pasos di', 'cómo dormí', 'hice deporte'.",
+        annotations=_READ_ONLY,
+    )
+    async def activity_day(date: DayArg) -> dict[str, Any]:
+        return conv.activity(date)
+def register_food(server: MCPServer, conv: Conversations) -> None:
+    @server.tool(
+        name="food_day",
+        description="What the user said he ate on a past day, extracted from his Omi recordings (meal, items, time). "
+                    "Only what was mentioned aloud: answer 'según lo que dijiste' and never claim it is complete.",
+        annotations=_READ_ONLY,
+    )
+    async def food_day(date: DayArg) -> dict[str, Any]:
+        return conv.food(date)

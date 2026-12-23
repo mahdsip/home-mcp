@@ -84,10 +84,14 @@ check that calls one read tool per enabled module. Then authorize the proxy's ke
 Helpers: `deploy/ha_token.sh` (store the HA token without echoing it), `deploy/ha_notify_services.sh` (list HA
 notify services).
 
+## Activity and food (`activity_day`, `food_day`)
+Read from `CONVERSATIONS_ROOT` like the Omi and WhatsApp tools: `actividad/YYYY/YYYY-MM-DD.json` (exported nightly
+from Open Wearables) and `comidas/YYYY/YYYY-MM-DD.json` (meals extracted from Omi recordings). Both tools say when
+a day has no file and warn that a missing day is not zero activity or no food.
 ## Day overview (`day_overview`)
 One call gathers everything dated on a day, each source on its own (a failing source is listed in
-`unavailable`, the others still answer): Omi summary and recordings, WhatsApp chats (`CONVERSATIONS_ROOT`),
-calendar (Nextcloud), places (locations), photos (PhotoPrism), Plex views, health records dated that day for
+`unavailable`, the others still answer): Omi summary and recordings, WhatsApp chats, physical activity
+(steps, heart rate, workouts, sleep) and meals mentioned in Omi (all from `CONVERSATIONS_ROOT`), calendar (Nextcloud), places (locations), photos (PhotoPrism), Plex views, health records dated that day for
 every patient (FHIR) and files saved that day in Nextcloud (WebDAV `SEARCH` on upload time, read-only),
 the ones under `DAY_HEALTH_FOLDER` grouped per person. `DAY_FILES_EXCLUDE` (folders) and
 `DAY_FILES_EXCLUDE_EXT` (extensions) keep backups, notes and camera uploads out.
